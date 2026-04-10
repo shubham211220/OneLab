@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Payment Reconciliation Tool</title>
+  <meta name="description" content="Simulate, enter, and reconcile payment transactions vs bank settlements with instant visual reports."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── Reset & base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0d17;
+      --surface:   #12151f;
+      --glass:     rgba(255,255,255,0.04);
+      --border:    rgba(255,255,255,0.08);
+      --primary:   #7c6ef7;
+      --primary-h: #9d92ff;
+      --accent:    #38bdf8;
+      --green:     #34d399;
+      --yellow:    #fbbf24;
+      --red:       #f87171;
+      --orange:    #fb923c;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --radius:    14px;
+      --shadow:    0 8px 32px rgba(0,0,0,0.4);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background glow ─────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 20% 10%, rgba(124,110,247,.12) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(56,189,248,.08) 0%, transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── Layout ──────────────────────────────────────────── */
+    .wrapper { position: relative; z-index: 1; max-width: 1340px; margin: 0 auto; padding: 0 24px 60px; }
+
+    /* ── Header ──────────────────────────────────────────── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 24px 0 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 32px;
+    }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      display: grid; place-items: center; font-size: 20px;
+    }
+    .logo-text h1 { font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+    .logo-text p  { font-size: 12px; color: var(--muted); }
+    .badge {
+      background: rgba(124,110,247,.15); color: var(--primary-h);
+      border: 1px solid rgba(124,110,247,.25);
+      border-radius: 20px; padding: 4px 14px; font-size: 12px; font-weight: 500;
+    }
+
+    /* ── Tabs ────────────────────────────────────────────── */
+    .tab-bar {
+      display: flex; gap: 4px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 5px; margin-bottom: 28px; width: fit-content;
+    }
+    .tab-btn {
+      background: none; border: none; color: var(--muted);
+      font-family: inherit; font-size: 13px; font-weight: 500;
+      padding: 8px 20px; border-radius: 8px; cursor: pointer;
+      transition: all .2s;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    .tab-btn:hover:not(.active) { color: var(--text); background: var(--glass); }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Cards ───────────────────────────────────────────── */
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(12px);
+      padding: 24px;
+    }
+    .card-title {
+      font-size: 13px; font-weight: 600; color: var(--muted);
+      text-transform: uppercase; letter-spacing: .06em; margin-bottom: 18px;
+    }
+
+    .grid-2  { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    .grid-3  { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+    .grid-4  { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+
+    /* ── Form elements ───────────────────────────────────── */
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+    input, select {
+      width: 100%; padding: 10px 14px;
+      background: rgba(255,255,255,.05);
+      border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text);
+      font-family: inherit; font-size: 13px;
+      transition: border-color .2s, box-shadow .2s;
+      outline: none;
+    }
+    input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(124,110,247,.15);
+    }
+    input::placeholder { color: var(--muted); }
+    select option { background: #1e2030; }
+
+    /* ── Buttons ─────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 22px; border-radius: 9px; border: none;
+      font-family: inherit; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all .2s; white-space: nowrap;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--primary), #5b52c9);
+      color: #fff; box-shadow: 0 4px 16px rgba(124,110,247,.3);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 22px rgba(124,110,247,.45); }
+    .btn-accent  { background: rgba(56,189,248,.15); color: var(--accent); border: 1px solid rgba(56,189,248,.25); }
+    .btn-accent:hover  { background: rgba(56,189,248,.25); }
+    .btn-danger  { background: rgba(248,113,113,.12); color: var(--red);  border: 1px solid rgba(248,113,113,.2); }
+    .btn-danger:hover  { background: rgba(248,113,113,.22); }
+    .btn-ghost   { background: var(--glass); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--primary); color: var(--primary-h); }
+    .btn-sm { padding: 6px 14px; font-size: 12px; border-radius: 7px; }
+
+    /* ── Metric cards ────────────────────────────────────── */
+    .metric {
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 20px; text-align: center;
+      transition: transform .2s;
+    }
+    .metric:hover { transform: translateY(-2px); }
+    .metric-val  { font-size: 32px; font-weight: 700; line-height: 1; margin-bottom: 6px; }
+    .metric-label{ font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .metric.ok   .metric-val { color: var(--green); }
+    .metric.warn .metric-val { color: var(--yellow); }
+    .metric.bad  .metric-val { color: var(--red); }
+    .metric.info .metric-val { color: var(--accent); }
+
+    /* ── Issue sections ──────────────────────────────────── */
+    .issue-section { margin-top: 20px; }
+    .issue-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px;
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: 10px 10px 0 0;
+      cursor: pointer; user-select: none;
+    }
+    .issue-header:hover { background: rgba(255,255,255,.06); }
+    .issue-title { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 13px; }
+    .issue-count {
+      font-size: 11px; font-weight: 600; padding: 2px 10px; border-radius: 20px;
+    }
+    .count-none   { background: rgba(52,211,153,.15); color: var(--green); }
+    .count-issues { background: rgba(251,191,36,.15);  color: var(--yellow); }
+    .count-bad    { background: rgba(248,113,113,.15); color: var(--red); }
+    .issue-body {
+      padding: 0; max-height: 0; overflow: hidden;
+      background: var(--surface); border: 1px solid var(--border); border-top: none;
+      border-radius: 0 0 10px 10px;
+      transition: max-height .35s ease, padding .3s;
+    }
+    .issue-body.open { max-height: 600px; padding: 16px; overflow-y: auto; }
+    .chevron { transition: transform .3s; color: var(--muted); font-size: 12px; }
+    .chevron.open { transform: rotate(180deg); }
+
+    /* ── Table ───────────────────────────────────────────── */
+    .tbl-wrap { overflow-x: auto; border-radius: 8px; }
+    table {
+      width: 100%; border-collapse: collapse;
+      font-family: 'JetBrains Mono', monospace; font-size: 11.5px;
+    }
+    th {
+      text-align: left; padding: 9px 14px;
+      background: rgba(255,255,255,.04); color: var(--muted);
+      font-size: 10px; text-transform: uppercase; letter-spacing: .07em;
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    td {
+      padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,.04);
+      vertical-align: middle;
+    }
+    tr:last-child td { border: none; }
+    tr:hover td { background: rgba(255,255,255,.03); }
+    .amount-pos { color: var(--green); }
+    .amount-neg { color: var(--red); }
+    .diff-val   { color: var(--yellow); font-weight: 600; }
+
+    /* ── Manual entry rows ───────────────────────────────── */
+    .entry-row {
+      display: grid; gap: 10px; align-items: end;
+      padding: 12px; background: var(--glass);
+      border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 10px; animation: fadeIn .25s ease;
+    }
+    .txn-row { grid-template-columns: 2fr 1.4fr 1.4fr auto; }
+    .stl-row { grid-template-columns: 2fr 2fr 1.4fr 1.4fr auto; }
+
+    @keyframes fadeIn { from { opacity:0; transform:translateY(-6px); } to { opacity:1; transform:none; } }
+
+    .remove-btn {
+      background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.2);
+      color: var(--red); border-radius: 7px; padding: 8px 12px;
+      cursor: pointer; font-size: 16px; transition: all .2s; line-height: 1;
+    }
+    .remove-btn:hover { background: rgba(248,113,113,.25); }
+
+    /* ── Spinner ─────────────────────────────────────────── */
+    .spinner {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,.2);
+      border-top-color: #fff;
+      animation: spin .7s linear infinite; display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Toast ───────────────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 28px; right: 28px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 20px;
+      font-size: 13px; font-weight: 500;
+      box-shadow: var(--shadow); transform: translateY(80px);
+      opacity: 0; transition: all .35s; z-index: 999;
+    }
+    #toast.show { transform: none; opacity: 1; }
+    #toast.success { border-color: rgba(52,211,153,.4); color: var(--green); }
+    #toast.error   { border-color: rgba(248,113,113,.4); color: var(--red); }
+
+    /* ── Empty state ─────────────────────────────────────── */
+    .empty-state {
+      text-align: center; padding: 48px 24px; color: var(--muted);
+    }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+    .empty-state p { font-size: 13px; }
+
+    /* ── Divider ─────────────────────────────────────────── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 24px 0; }
+
+    /* ── Settings row ────────────────────────────────────── */
+    .settings-row { display: flex; align-items: end; gap: 16px; flex-wrap: wrap; }
+    .settings-row .field { flex: 1; min-width: 140px; }
+    .toggle-wrap { display:flex; align-items:center; gap:8px; padding-bottom: 2px; }
+    .toggle { position:relative; display:inline-block; width:40px; height:22px; flex-shrink:0; }
+    .toggle input { opacity:0; width:0; height:0; }
+    .slider {
+      position:absolute; inset:0; background:rgba(255,255,255,.1);
+      border-radius:22px; cursor:pointer; transition:.25s;
+    }
+    .slider::before {
+      content:''; position:absolute;
+      width:16px; height:16px; background:#fff;
+      border-radius:50%; left:3px; top:3px; transition:.25s;
+    }
+    .toggle input:checked + .slider { background: var(--primary); }
+    .toggle input:checked + .slider::before { transform: translateX(18px); }
+    .toggle-label { font-size: 13px; color: var(--text); cursor:pointer; }
+
+    /* ── Results placeholder ─────────────────────────────── */
+    #results { margin-top: 32px; }
+
+    /* ── Responsive ──────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+      .txn-row, .stl-row { grid-template-columns: 1fr; }
+      .settings-row { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚖️</div>
+      <div class="logo-text">
+        <h1>Reconciliation Tool</h1>
+        <p>Payment &amp; Bank Settlement Analysis</p>
+      </div>
+    </div>
+    <span class="badge">March 2026</span>
+  </header>
+
+  <!-- Tabs -->
+  <div class="tab-bar" role="tablist">
+    <button class="tab-btn active" role="tab" onclick="switchTab('auto')">⚙️ Auto-Generate</button>
+    <button class="tab-btn"        role="tab" onclick="switchTab('manual')">✍️ Manual Entry</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB 1: Auto-Generate                                    -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="tab-auto" class="tab-panel active">
+    <div class="card">
+      <div class="card-title">Configuration</div>
+      <div class="settings-row">
+
+        <div class="field">
+          <label for="gen-n">Number of Transactions</label>
+          <input id="gen-n" type="number" min="1" max="500" placeholder="Random 50–100" />
+        </div>
+
+        <div class="field">
+          <label for="gen-tol">Rounding Tolerance ($)</label>
+          <input id="gen-tol" type="number" min="0" step="0.001" value="0.005" />
+        </div>
+
+        <div class="field" style="flex:0 0 auto">
+          <label>&nbsp;</label>
+          <div class="toggle-wrap">
+            <label class="toggle">
+              <input type="checkbox" id="inject-gaps" checked />
+              <span class="slider"></span>
+            </label>
+            <span class="toggle-label">Inject reconciliation gaps</span>
+          </div>
+        </div>
+
+        <div class="field" style="flex:0 0 auto">
+          <label>&nbsp;</label>
+          <button class="btn btn-primary" id="gen-btn" onclick="runAutoGenerate()">
+            <span>▶ Run Reconciliation</span>
+            <div class="spinner" id="gen-spin"></div>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- TAB 2: Manual Entry                                     -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="tab-manual" class="tab-panel">
+    <div class="grid-2" style="align-items:start">
+
+      <!-- Transactions -->
+      <div class="card">
+        <div class="card-title">📋 Transactions</div>
+        <div id="txn-rows"></div>
+        <button class="btn btn-ghost btn-sm" onclick="addTxnRow()" style="margin-top:4px">
+          + Add Transaction
+        </button>
+      </div>
+
+      <!-- Settlements -->
+      <div class="card">
+        <div class="card-title">🏦 Bank Settlements</div>
+        <div id="stl-rows"></div>
+        <button class="btn btn-ghost btn-sm" onclick="addStlRow()" style="margin-top:4px">
+          + Add Settlement
+        </button>
+      </div>
+
+    </div>
+
+    <!-- Manual run controls -->
+    <div class="card" style="margin-top:20px">
+      <div class="settings-row">
+        <div class="field">
+          <label for="man-tol">Rounding Tolerance ($)</label>
+          <input id="man-tol" type="number" min="0" step="0.001" value="0.005" />
+        </div>
+        <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+          <button class="btn btn-accent" onclick="prefillDemo()">Load Demo Data</button>
+          <button class="btn btn-danger" onclick="clearAll()">Clear All</button>
+          <button class="btn btn-primary" id="man-btn" onclick="runManual()">
+            <span>▶ Reconcile</span>
+            <div class="spinner" id="man-spin"></div>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <!-- Results (shared)                                        -->
+  <!-- ═══════════════════════════════════════════════════════ -->
+  <div id="results"></div>
+
+</div><!-- /wrapper -->
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+/* ── Tab switching ──────────────────────────────────────────── */
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  event.currentTarget.classList.add('active');
+}
+
+/* ── Toast ──────────────────────────────────────────────────── */
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show ' + type;
+  setTimeout(() => t.className = '', 3000);
+}
+
+/* ── Spinner helpers ────────────────────────────────────────── */
+function setLoading(btnId, spinId, on) {
+  const btn  = document.getElementById(btnId);
+  const spin = document.getElementById(spinId);
+  spin.style.display = on ? 'block' : 'none';
+  btn.disabled = on;
+}
+
+/* ═══════════════════════════════════════════════════════════ */
+/* AUTO-GENERATE                                               */
+/* ═══════════════════════════════════════════════════════════ */
+async function runAutoGenerate() {
+  setLoading('gen-btn', 'gen-spin', true);
+  try {
+    const n   = document.getElementById('gen-n').value;
+    const tol = parseFloat(document.getElementById('gen-tol').value) || 0.005;
+    const inj = document.getElementById('inject-gaps').checked;
+
+    const resp = await fetch('/api/generate', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ n_transactions: n || null, rounding_tolerance: tol, inject_gaps: inj })
+    });
+    const json = await resp.json();
+    if (!json.ok) { showToast(json.error || 'Server error', 'error'); return; }
+    renderResults(json.data);
+    showToast('Reconciliation complete!');
+  } catch(e) {
+    showToast('Network error: ' + e.message, 'error');
+  } finally {
+    setLoading('gen-btn', 'gen-spin', false);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════ */
+/* MANUAL ENTRY                                                */
+/* ═══════════════════════════════════════════════════════════ */
+let txnCounter = 0, stlCounter = 0;
+
+function addTxnRow(data = {}) {
+  const id  = 'txn-' + (++txnCounter);
+  const div = document.createElement('div');
+  div.className = 'entry-row txn-row'; div.id = id;
+  div.innerHTML = `
+    <div>
+      <label>Transaction Date</label>
+      <input type="date" class="txn-date" value="${data.date || '2026-03-10'}" />
+    </div>
+    <div>
+      <label>Amount ($)</label>
+      <input type="number" step="0.01" class="txn-amt" placeholder="e.g. 250.00" value="${data.amt || ''}" />
+    </div>
+    <div>
+      <label>Transaction ID (optional)</label>
+      <input type="text" class="txn-id" placeholder="Auto-generated" value="${data.id || ''}" />
+    </div>
+    <button class="remove-btn" onclick="document.getElementById('${id}').remove()">✕</button>
+  `;
+  document.getElementById('txn-rows').appendChild(div);
+}
+
+function addStlRow(data = {}) {
+  const id  = 'stl-' + (++stlCounter);
+  const div = document.createElement('div');
+  div.className = 'entry-row stl-row'; div.id = id;
+  div.innerHTML = `
+    <div>
+      <label>Transaction ID (links to txn)</label>
+      <input type="text" class="stl-txn" placeholder="Paste transaction_id" value="${data.txnId || ''}" />
+    </div>
+    <div>
+      <label>Settlement Date</label>
+      <input type="date" class="stl-date" value="${data.date || '2026-03-11'}" />
+    </div>
+    <div>
+      <label>Amount ($)</label>
+      <input type="number" step="0.01" class="stl-amt" placeholder="e.g. 250.00" value="${data.amt || ''}" />
+    </div>
+    <div>
+      <label>Settlement ID (optional)</label>
+      <input type="text" class="stl-id" placeholder="Auto-generated" value="${data.id || ''}" />
+    </div>
+    <button class="remove-btn" onclick="document.getElementById('${id}').remove()">✕</button>
+  `;
+  document.getElementById('stl-rows').appendChild(div);
+}
+
+function clearAll() {
+  document.getElementById('txn-rows').innerHTML = '';
+  document.getElementById('stl-rows').innerHTML = '';
+  document.getElementById('results').innerHTML = '';
+  txnCounter = 0; stlCounter = 0;
+}
+
+function prefillDemo() {
+  clearAll();
+  const txns = [
+    { id:'txn-AAA-001', date:'2026-03-05', amt:'1500.00' },
+    { id:'txn-AAA-002', date:'2026-03-10', amt:'250.75'  },
+    { id:'txn-AAA-003', date:'2026-03-15', amt:'889.50'  },
+    { id:'txn-AAA-004', date:'2026-03-20', amt:'3200.00' },
+    { id:'txn-AAA-005', date:'2026-03-28', amt:'475.30'  },
+  ];
+  txns.forEach(t => addTxnRow({ id: t.id, date: t.date, amt: t.amt }));
+
+  // Normal settlements
+  addStlRow({ txnId:'txn-AAA-001', date:'2026-03-06', amt:'1500.00' });  // ok
+  addStlRow({ txnId:'txn-AAA-002', date:'2026-03-11', amt:'250.754' });  // rounding diff
+  addStlRow({ txnId:'txn-AAA-003', date:'2026-04-02', amt:'889.50'  });  // next-month
+  addStlRow({ txnId:'txn-AAA-004', date:'2026-03-21', amt:'3200.00' });  // ok
+  addStlRow({ txnId:'txn-AAA-004', date:'2026-03-21', amt:'3200.00' });  // duplicate!
+  // txn-AAA-005 has NO settlement  → Missing in bank
+  // Orphan refund
+  addStlRow({ txnId:'txn-GHOST-999', date:'2026-03-15', amt:'-120.00' });
+  showToast('Demo data loaded — click Reconcile!');
+}
+
+function collectManualData() {
+  const txns = [...document.querySelectorAll('.entry-row.txn-row')].map(row => ({
+    transaction_id:   row.querySelector('.txn-id').value.trim()  || undefined,
+    transaction_date: row.querySelector('.txn-date').value,
+    amount:           parseFloat(row.querySelector('.txn-amt').value),
+  })).filter(t => t.transaction_date && !isNaN(t.amount));
+
+  const stls = [...document.querySelectorAll('.entry-row.stl-row')].map(row => ({
+    settlement_id:   row.querySelector('.stl-id').value.trim()  || undefined,
+    transaction_id:  row.querySelector('.stl-txn').value.trim(),
+    settlement_date: row.querySelector('.stl-date').value,
+    amount:          parseFloat(row.querySelector('.stl-amt').value),
+  })).filter(s => s.transaction_id && s.settlement_date && !isNaN(s.amount));
+
+  return { txns, stls };
+}
+
+async function runManual() {
+  const { txns, stls } = collectManualData();
+  if (!txns.length) { showToast('Add at least one transaction', 'error'); return; }
+  if (!stls.length) { showToast('Add at least one settlement',  'error'); return; }
+
+  setLoading('man-btn', 'man-spin', true);
+  try {
+    const tol  = parseFloat(document.getElementById('man-tol').value) || 0.005;
+    const resp = await fetch('/api/reconcile', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ transactions: txns, settlements: stls, rounding_tolerance: tol })
+    });
+    const json = await resp.json();
+    if (!json.ok) { showToast(json.error || 'Server error', 'error'); return; }
+    renderResults(json.data);
+    showToast('Reconciliation complete!');
+  } catch(e) {
+    showToast('Network error: ' + e.message, 'error');
+  } finally {
+    setLoading('man-btn', 'man-spin', false);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════ */
+/* RENDER RESULTS                                              */
+/* ═══════════════════════════════════════════════════════════ */
+function renderResults(data) {
+  const s = data.summary;
+  const total_issues = s.missing_in_bank_count + s.missing_in_transactions_count
+    + s.duplicate_count + s.rounding_difference_count
+    + s.next_month_settlement_count + s.refund_mismatch_count;
+
+  const html = `
+    <hr class="divider"/>
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:20px">
+      📊 Reconciliation Report
+      <span style="font-size:12px;font-weight:400;color:var(--muted);margin-left:10px">
+        ${total_issues} issue${total_issues !== 1 ? 's' : ''} detected
+      </span>
+    </h2>
+
+    <!-- Summary metrics -->
+    <div class="grid-4" style="margin-bottom:24px">
+      ${metric(s.total_transactions,          'Transactions',          'info')}
+      ${metric(s.total_settlements,           'Settlements',           'info')}
+      ${metric(s.duplicate_count + s.rounding_difference_count + s.next_month_settlement_count + s.refund_mismatch_count,
+                                              'Detected Issues',       s.duplicate_count > 0 ? 'bad' : 'ok')}
+      ${metric(s.missing_in_bank_count,       'Missing in Bank',       s.missing_in_bank_count > 0 ? 'warn' : 'ok')}
+    </div>
+    <div class="grid-4" style="margin-bottom:28px">
+      ${metric(s.missing_in_transactions_count,'Missing in Txns',      s.missing_in_transactions_count > 0 ? 'warn' : 'ok')}
+      ${metric(s.duplicate_count,             'Duplicates',            s.duplicate_count > 0 ? 'bad' : 'ok')}
+      ${metric(s.rounding_difference_count,   'Rounding Diffs',        s.rounding_difference_count > 0 ? 'warn' : 'ok')}
+      ${metric(s.refund_mismatch_count,       'Refund Mismatches',     s.refund_mismatch_count > 0 ? 'bad' : 'ok')}
+    </div>
+
+    <!-- Issue sections -->
+    ${issueSection('🔴 Missing in Bank',           data.missing_in_bank,
+        ['transaction_id','transaction_date','amount'], s.missing_in_bank_count, 'bad')}
+    ${issueSection('🟡 Missing in Transactions',    data.missing_in_transactions,
+        ['settlement_id','transaction_id','settlement_date','amount'], s.missing_in_transactions_count, 'warn')}
+    ${issueSection('🔴 Duplicate Settlements',      data.duplicates,
+        ['settlement_id','transaction_id','settlement_date','amount'], s.duplicate_count, 'bad')}
+    ${issueSection('🟡 Rounding Differences',       data.rounding_differences,
+        ['settlement_id','transaction_id','amount_settlement','amount_transaction','diff'], s.rounding_difference_count, 'warn')}
+    ${issueSection('🟠 Next-Month Settlements',     data.next_month_settlements,
+        ['settlement_id','transaction_id','settlement_date','amount'], s.next_month_settlement_count, 'warn')}
+    ${issueSection('🔴 Refund Mismatches',          data.refund_mismatches,
+        ['settlement_id','transaction_id','settlement_date','amount'], s.refund_mismatch_count, 'bad')}
+  `;
+  document.getElementById('results').innerHTML = html;
+
+  // Scroll to results
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function metric(val, label, cls) {
+  return `<div class="metric ${cls}">
+    <div class="metric-val">${val}</div>
+    <div class="metric-label">${label}</div>
+  </div>`;
+}
+
+let sectionIdx = 0;
+function issueSection(title, rows, cols, count, severity) {
+  const idx      = ++sectionIdx;
+  const cls      = count === 0 ? 'count-none' : (severity === 'bad' ? 'count-bad' : 'count-issues');
+  const label    = count === 0 ? 'Clear' : count + ' issue' + (count > 1 ? 's' : '');
+  const bodyOpen = count > 0 ? 'open' : '';
+
+  let bodyHtml;
+  if (!rows || rows.length === 0) {
+    bodyHtml = `<div class="empty-state"><div class="empty-icon">✅</div><p>No issues found</p></div>`;
+  } else {
+    bodyHtml = `<div class="tbl-wrap">${buildTable(rows, cols)}</div>`;
+  }
+
+  return `
+    <div class="issue-section">
+      <div class="issue-header" onclick="toggleSection(${idx})">
+        <div class="issue-title">
+          ${title}
+          <span class="issue-count ${cls}">${label}</span>
+        </div>
+        <span class="chevron ${bodyOpen}" id="chev-${idx}">▼</span>
+      </div>
+      <div class="issue-body ${bodyOpen}" id="body-${idx}">
+        ${bodyHtml}
+      </div>
+    </div>`;
+}
+
+function toggleSection(idx) {
+  const body = document.getElementById('body-' + idx);
+  const chev = document.getElementById('chev-' + idx);
+  body.classList.toggle('open');
+  chev.classList.toggle('open');
+}
+
+function buildTable(rows, cols) {
+  if (!rows || rows.length === 0) return '<p style="color:var(--muted);padding:12px">None</p>';
+  const head = cols.map(c => `<th>${c.replace(/_/g,' ')}</th>`).join('');
+  const body = rows.map(r => {
+    const cells = cols.map(c => {
+      let v   = r[c] ?? '—';
+      let cls = '';
+      if (c === 'amount' || c === 'amount_settlement' || c === 'amount_transaction') {
+        cls = parseFloat(v) < 0 ? 'amount-neg' : 'amount-pos';
+        v   = typeof v === 'number' ? v.toFixed(3) : v;
+      }
+      if (c === 'diff') { cls = 'diff-val'; v = parseFloat(v).toFixed(4); }
+      return `<td class="${cls}">${v}</td>`;
+    }).join('');
+    return `<tr>${cells}</tr>`;
+  }).join('');
+  return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+
+// Reset section counter on each render
+const _origRender = renderResults;
+window.renderResults = function(data) { sectionIdx = 0; _origRender(data); };
+</script>
+</body>
+</html>
